@@ -1,0 +1,46 @@
+{
+  "designation": "Post hoc follow-up on previously examined benchmarks. Hold arm choices fixed across analyses.",
+  "ablation": {
+    "dataset": "Re-DocRED",
+    "encoder": "roberta-large",
+    "budget": 0.05,
+    "seeds": [
+      1337,
+      2027
+    ],
+    "base": "phase1_roberta_large/s{seed}/b05_soft_atgl_paired_a8.0",
+    "change": {
+      "lambda_g": [
+        1,
+        0
+      ]
+    },
+    "updates": 724,
+    "metrics": "Final checkpoints at zero offset, strict >0 among top four. Show both seeds and mean of per-seed differences, 10000 paired test document resamples with replacement, seed 0, percentile 95%. Secondary: added-fact recall, P, R. No offset or model selection."
+  },
+  "stability": {
+    "draws": [
+      1337,
+      2027,
+      3407,
+      4517,
+      5627
+    ],
+    "weights": {
+      "H": 16.5,
+      "A": 8,
+      "B": 1
+    },
+    "budget": 0.05,
+    "development": [
+      "paid29 replication",
+      "public499",
+      "1000 uniform subsets without replacement of 29 from 499",
+      "17 disjoint groups of 29 from public permutation, 6 unused",
+      "1000 with-replacement bootstrap samples of paid 29"
+    ],
+    "randomness": "NumPy default_rng(0) per design, fixed common document indices for every draw and method",
+    "policy": "Re-estimate Hard default precision for each training draw and subset. Maximize recall subject to that floor for each model. Use exact existing strict top-four margin sweep, ties by precision, then smallest |offset| then largest offset. Secondary rule maximizes development F1. Log infeasible floors. No selection on test.",
+    "report": "Primary: proportion with D_default>0 and D_floor<0 for mean within-draw test micro-F1 differences A-B; also per-draw and simultaneous reversal, full data, median and 2.5/97.5 percentiles across development samples. Counts characterize development sensitivity only, conditional on fixed fits and test documents. Public pool used in earlier weight design. No independent external validation."
+  }
+}
