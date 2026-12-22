@@ -12,12 +12,12 @@ Official code, frozen audit manifests, fold assignments, inclusion probabilities
 
 ## Overview
 
-Large-scale document-level relation extraction (DocRE) datasets suffer from pervasive false negatives—for example, across 2,924 aligned training documents, DocRED records only **37.3%** of Re-DocRED's cross-sentence facts. Re-annotating an entire corpus is expensive, while fine-tuning solely on a small revised subset discards ~90–96% of training documents during adaptation.
+Across 2,924 aligned training documents, DocRED recorded only **37.3%** of Re-DocRED's cross-sentence facts. Revising an entire corpus is expensive. Fine-tuning only on the revised subset leaves approximately 90–96% of training documents unused during adaptation.
 
-**Paired Document Audits** reuse a small probability-sampled subset of paired original/revised documents (5% or 10% budget, including 29 paid development documents) for two complementary tasks:
+**Paired Document Audits** use probability samples of documents with both original and revised labels for two tasks.
 
-1. **Paired Soft-ATGL (Training):** Each audited document supervises the student with inverse-probability weighting (IPW) and trains cross-fitted fold teachers that supply calibrated continuous soft targets for the remaining unaudited documents—preserving the exact expected adaptive-threshold global loss (ATGL) under arbitrary label dependence.
-2. **DR-HT (Corpus Auditing):** On independent probability-sampled audits of a fixed predictor, doubly robust Horvitz–Thompson estimation reduces corpus Brier risk estimation RMSE by **28.9%** (5% budget) and **33.0%** (10% budget) relative to standard Horvitz–Thompson estimation.
+1. **Paired Soft-ATGL training.** The student uses inverse-probability weighting (IPW) on audited documents. Fold teachers supply cross-fitted continuous soft targets for unaudited documents. With true conditional marginals, the soft loss equals the expected adaptive-threshold global loss (ATGL) under arbitrary label dependence.
+2. **DR-HT corpus auditing.** In separate fold-uniform simulations with a fixed predictor, doubly robust Horvitz–Thompson estimation reduced Brier-risk RMSE by **28.9%** at 5% and **33.0%** at 10% relative to standard Horvitz–Thompson estimation.
 
 <p align="center">
   <img src="assets/fig1_motivation.png" alt="Cross-sentence label omission and paired document audit motivation" width="62%">
@@ -27,7 +27,7 @@ Large-scale document-level relation extraction (DocRE) datasets suffer from perv
 <p align="center">
   <img src="assets/fig2_method.png" alt="Paired Soft-ATGL training and inference pipeline" width="94%">
 </p>
-<p align="center"><em>Figure 2: Overview of Paired Document Audits — (a) cross-fitted fold teachers and dual-stream IPW + soft-target student training; (b) adaptive-threshold inference.</em></p>
+<p align="center"><em>Figure 2 shows (a) cross-fitted teachers and student training with IPW and soft targets and (b) adaptive-threshold inference.</em></p>
 
 ---
 
@@ -48,14 +48,29 @@ Large-scale document-level relation extraction (DocRE) datasets suffer from perv
 | **BERT-base (30ep cased)** | 10% (263 + 29) | **Paired Soft-ATGL ($\alpha=12$, Ours)** | **69.76 ± 0.04** | **69.05** | **54.65** | **57.15** |
 | **BERT-base (30ep cased)** | 10% (263 + 29) | **Paired Soft-ATGL ($\alpha=16.5$, Ours)** | **70.19 ± 0.09** | **69.37** | **55.55** | **60.51** |
 
-- **5-draw gain:** Across five independent 5% audit draws on RoBERTa-large, Paired Soft-ATGL improves default micro-F1 by **+5.08 points** (`[4.44, 5.75]`) over Hard-ATGL and increases added-fact recall from **50.87%** to **68.48%**.
-- **Soft vs. hard pseudo-labels:** Holding the five-fold teachers, initialization, $\alpha=12$, and update budget fixed on 30-epoch cased BERT-base, retaining continuous soft probabilities beats binarized hard pseudo-labels ($\tau=0.5$) by **+3.27 F1** (`[2.80, 3.76]`).
-- **Acceptance-rule trade-off:** Under a strict development precision floor (matching Hard-ATGL's default dev precision), unweighted **Paired Soft-BCE** achieves higher average precision (**81.17 vs. 78.98**) and outperforms Paired Soft-ATGL on all five draws (**71.06 vs. 69.49**).
+**Transferred weights at 5%.** RoBERTa-large used fixed weights of $\alpha=8$ for Paired Soft-ATGL and $\alpha=16.5$ for Hard-ATGL. An archival 10-epoch lowercased BERT-base sweep at 10% selected both weights on 499 revised public development documents outside the per-run budget. Each 5% run used 117 training audits and 29 paid development documents. We tested no alternative ATGL weights for RoBERTa-large at 5%.
+
+- **Five-sample gain.** Across five 5% audit samples (four sharing the seed-1337 warm-start and optimization seed), Paired Soft-ATGL gained **5.08 micro-F1 points** over Hard-ATGL at zero offset (95% interval [4.44, 5.75]). Added-fact recall rose from **50.87%** to **68.48%**.
+- **Soft vs. hard pseudo-labels.** At 10% on 30-epoch cased BERT-base, continuous targets outperformed hard pseudo-labels ($\tau=0.5$) by **3.27 F1 points** (95% interval [2.80, 3.76]). Both runs used the same five-fold teachers, initialization, $\alpha=12$ and update budget.
+- **Acceptance rule.** Under the development precision floor set by Hard-ATGL's default development precision, unit-weight **Paired Soft-BCE** led Soft-ATGL on all five draws (**71.06 vs. 69.49** mean test F1). Its average precision before capping was also higher (**81.17 vs. 78.98**).
 
 <p align="center">
   <img src="assets/fig3_draw_tradeoff.png" alt="Five-draw Paired Soft-ATGL vs Hard-ATGL trade-off at 5% budget" width="90%">
 </p>
-<p align="center"><em>Figure 3: Paired Soft-ATGL vs. Hard-ATGL across five independent 5% audit draws on Re-DocRED (RoBERTa-large, zero offset).</em></p>
+<p align="center"><em>Figure 3 compares Paired Soft-ATGL and Hard-ATGL across five 5% audit samples (four sharing the seed-1337 warm-start and optimization seed) on Re-DocRED (RoBERTa-large, zero offset).</em></p>
+
+#### Prompted LLM teachers (manuscript Table 8)
+
+This post hoc comparison used RoBERTa-large Soft-ATGL students ($\alpha=8$, $\lambda_g=1$, zero offset). Mean test micro-F1 on 500 Re-DocRED documents covered seeds 1337 and 2027. The 5% reference was **74.32** for those two runs and **74.05** across the five samples above.
+
+| Teacher | 5% | 10% |
+| :-- | --: | --: |
+| Five-fold RoBERTa-large | **74.32** | **75.78** |
+| GLM-5-3-Flash | 62.45 | 64.99 |
+| Qwen3.8-27B (local 4-bit) | 61.61 | 64.80 |
+| DeepSeek-v4-1-Flash (economy) | 60.28 | 63.75 |
+
+All three LLMs used one zero-shot prompt with up to 24 proposals per document and three confidence tiers calibrated out of fold on the same audits. Student initialization, batch order and 724 updates per seed were fixed. Teacher compute varied. Supplement S5.13 and Table S23 give protocol details.
 
 ### 2. Doubly Robust Corpus Auditing (DR-HT)
 
